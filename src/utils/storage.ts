@@ -5,6 +5,7 @@ const KEYS = {
   RESUMES: 'cover_letter_resumes',
   SELECTED_RESUME_ID: 'cover_letter_selected_resume_id',
   PROMPT_TEMPLATE: 'cover_letter_prompt_template',
+  THEME_MODE: 'cover_letter_theme_mode',
 };
 
 const hasChromeStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
@@ -77,5 +78,27 @@ export async function savePromptTemplate(template: string): Promise<void> {
     });
   } else {
     localStorage.setItem(KEYS.PROMPT_TEMPLATE, template);
+  }
+}
+
+export async function getStoredThemeMode(): Promise<'system' | 'light' | 'dark'> {
+  if (hasChromeStorage) {
+    return new Promise<'system' | 'light' | 'dark'>((resolve) => {
+      chrome.storage.local.get([KEYS.THEME_MODE], (result: Record<string, any>) => {
+        resolve(result[KEYS.THEME_MODE] || 'system');
+      });
+    });
+  } else {
+    return (localStorage.getItem(KEYS.THEME_MODE) as any) || 'system';
+  }
+}
+
+export async function saveStoredThemeMode(mode: 'system' | 'light' | 'dark'): Promise<void> {
+  if (hasChromeStorage) {
+    return new Promise<void>((resolve) => {
+      chrome.storage.local.set({ [KEYS.THEME_MODE]: mode }, () => resolve());
+    });
+  } else {
+    localStorage.setItem(KEYS.THEME_MODE, mode);
   }
 }

@@ -5,16 +5,16 @@
     "src": "../../../../@crx/manifest",
     "isEntry": true
   },
-  "_MainApp-CHDAVjJD.js": {
-    "file": "assets/MainApp-CHDAVjJD.js",
+  "_MainApp-xVTM-9iN.js": {
+    "file": "assets/MainApp-xVTM-9iN.js",
     "name": "MainApp",
     "imports": [
       "_scraper-BSLijAdD.js"
     ]
   },
-  "_index.tsx-loader-Vmf-Lm_6.js": {
-    "file": "assets/index.tsx-loader-Vmf-Lm_6.js",
-    "src": "_index.tsx-loader-Vmf-Lm_6.js"
+  "_index.tsx-loader-BbzvJEpt.js": {
+    "file": "assets/index.tsx-loader-BbzvJEpt.js",
+    "src": "_index.tsx-loader-BbzvJEpt.js"
   },
   "_scraper-BSLijAdD.js": {
     "file": "assets/scraper-BSLijAdD.js",
@@ -30,24 +30,24 @@
     ]
   },
   "src/content/index.tsx": {
-    "file": "assets/index.tsx-ypdxs_aB.js",
+    "file": "assets/index.tsx-DLaegBIr.js",
     "name": "index.tsx",
     "src": "src/content/index.tsx",
     "isEntry": true,
     "imports": [
-      "_MainApp-CHDAVjJD.js"
+      "_MainApp-xVTM-9iN.js"
     ]
   },
   "src/popup/index.html": {
-    "file": "assets/index.html-D3SyMhPU.js",
+    "file": "assets/index.html-Dm4KGOpz.js",
     "name": "index.html",
     "src": "src/popup/index.html",
     "isEntry": true,
     "imports": [
-      "_MainApp-CHDAVjJD.js"
+      "_MainApp-xVTM-9iN.js"
     ],
     "css": [
-      "assets/index-BSWqNu5A.css"
+      "assets/index-C8IY_0mC.css"
     ]
   }
 }

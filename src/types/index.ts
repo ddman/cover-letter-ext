@@ -26,3 +26,5 @@ export interface JobDescriptionData {
 }
 
 export type ActiveTab = 'recommend' | 'resumes' | 'prompt';
+
+export type ThemeMode = 'system' | 'light' | 'dark';

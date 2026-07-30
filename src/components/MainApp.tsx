@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, FileText, Settings2, X } from 'lucide-react';
+import { Sparkles, FileText, Settings2, X, Moon, Sun, Monitor } from 'lucide-react';
 import { MascotLogo } from './MascotLogo';
 import { TabRecommendGo } from './TabRecommendGo';
 import { TabResumeManager } from './TabResumeManager';
 import { TabPromptEditor } from './TabPromptEditor';
 import { ResumePreviewModal } from './ResumePreviewModal';
-import { ActiveTab, ResumeItem, LLMStatus } from '../types';
+import { ActiveTab, ResumeItem, LLMStatus, ThemeMode } from '../types';
 import { testLLMAvailability, generateWithLLM } from '../utils/llm';
 import { getJobDescription } from '../utils/scraper';
 import {
@@ -15,6 +15,8 @@ import {
   saveSelectedResumeId,
   getPromptTemplate,
   savePromptTemplate,
+  getStoredThemeMode,
+  saveStoredThemeMode,
 } from '../utils/storage';
 
 interface MainAppProps {
@@ -24,6 +26,7 @@ interface MainAppProps {
 
 export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('recommend');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [llmStatus, setLlmStatus] = useState<LLMStatus>({
     ok: false,
     status: 'checking',
@@ -44,11 +47,15 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   }, []);
 
   const initApp = async () => {
-    // 1. Test LLM Availability according to Rule 1
+    // 1. Test LLM Availability
     const status = await testLLMAvailability();
     setLlmStatus(status);
 
-    // 2. Load stored Resumes & Selected ID & Prompt
+    // 2. Load stored theme
+    const mode = await getStoredThemeMode();
+    setThemeMode(mode);
+
+    // 3. Load stored Resumes & Selected ID & Prompt
     const storedResumes = await getStoredResumes();
     setResumes(storedResumes);
 
@@ -63,7 +70,7 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     const template = await getPromptTemplate();
     setPromptTemplateState(template);
 
-    // 3. Detect Job Description from current page
+    // 4. Detect Job Description from current page
     try {
       const jd = getJobDescription();
       setJobDescriptionText(jd);
@@ -73,6 +80,14 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     } catch (e) {
       console.warn('Job description detection error:', e);
     }
+  };
+
+  const handleToggleTheme = async () => {
+    const nextMode: ThemeMode = 
+      themeMode === 'system' ? 'light' : 
+      themeMode === 'light' ? 'dark' : 'system';
+    setThemeMode(nextMode);
+    await saveStoredThemeMode(nextMode);
   };
 
   const handleSelectResume = async (id: string) => {
@@ -85,13 +100,11 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     await savePromptTemplate(newTemplate);
   };
 
-  // Cross-origin fetch helper using chrome.runtime message or direct fetch fallback
   const fetchResumeFromBackground = async (url: string): Promise<string> => {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       return new Promise((resolve, reject) => {
         chrome.runtime.sendMessage({ action: 'FETCH_RESUME', url }, (res: any) => {
           if (chrome.runtime.lastError) {
-            // Fallback to direct fetch if extension background is not available
             fetch(url)
               .then(r => r.text())
               .then(text => resolve(text))
@@ -185,7 +198,7 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   };
 
   return (
-    <div className="tuijian-app-wrapper">
+    <div className="tuijian-app-wrapper" data-theme={themeMode}>
       
       {/* App Header */}
       <header className="app-header">
@@ -197,11 +210,28 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
           </div>
         </div>
 
-        {isOverlay && onClose && (
-          <button className="btn-icon" onClick={onClose} title="關閉">
-            <X size={20} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          {/* Theme Toggle Button: System -> Light -> Dark */}
+          <button
+            className="btn-icon"
+            onClick={handleToggleTheme}
+            title={
+              themeMode === 'system' ? '當前：跟隨系統 (點擊切換為亮色模式)' :
+              themeMode === 'light' ? '當前：亮色模式 (點擊切換為深色模式)' :
+              '當前：深色模式 (點擊切換為跟隨系統)'
+            }
+          >
+            {themeMode === 'system' && <Monitor size={18} />}
+            {themeMode === 'light' && <Sun size={18} style={{ color: '#f59e0b' }} />}
+            {themeMode === 'dark' && <Moon size={18} style={{ color: '#818cf8' }} />}
           </button>
-        )}
+
+          {isOverlay && onClose && (
+            <button className="btn-icon" onClick={onClose} title="關閉">
+              <X size={20} />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Tabs Navigation */}

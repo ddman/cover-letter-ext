@@ -21,7 +21,7 @@
   "content_scripts": [
     {
       "js": [
-        "assets/index.tsx-loader-Vmf-Lm_6.js"
+        "assets/index.tsx-loader-BbzvJEpt.js"
       ],
       "matches": [
         "<all_urls>"
@@ -34,9 +34,9 @@
         "<all_urls>"
       ],
       "resources": [
-        "assets/MainApp-CHDAVjJD.js",
+        "assets/MainApp-xVTM-9iN.js",
         "assets/scraper-BSLijAdD.js",
-        "assets/index.tsx-ypdxs_aB.js"
+        "assets/index.tsx-DLaegBIr.js"
       ],
       "use_dynamic_url": false
     }
