@@ -1,0 +1,81 @@
+import { ResumeItem } from '../types';
+import { DEFAULT_PROMPT_TEMPLATE } from './constants';
+
+const KEYS = {
+  RESUMES: 'cover_letter_resumes',
+  SELECTED_RESUME_ID: 'cover_letter_selected_resume_id',
+  PROMPT_TEMPLATE: 'cover_letter_prompt_template',
+};
+
+const hasChromeStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+
+export async function getStoredResumes(): Promise<ResumeItem[]> {
+  if (hasChromeStorage) {
+    return new Promise<ResumeItem[]>((resolve) => {
+      chrome.storage.local.get([KEYS.RESUMES], (result: Record<string, any>) => {
+        resolve(result[KEYS.RESUMES] || []);
+      });
+    });
+  } else {
+    try {
+      const data = localStorage.getItem(KEYS.RESUMES);
+      return data ? JSON.parse(data) : [];
+    } catch {
+      return [];
+    }
+  }
+}
+
+export async function saveStoredResumes(resumes: ResumeItem[]): Promise<void> {
+  if (hasChromeStorage) {
+    return new Promise<void>((resolve) => {
+      chrome.storage.local.set({ [KEYS.RESUMES]: resumes }, () => resolve());
+    });
+  } else {
+    localStorage.setItem(KEYS.RESUMES, JSON.stringify(resumes));
+  }
+}
+
+export async function getSelectedResumeId(): Promise<string> {
+  if (hasChromeStorage) {
+    return new Promise<string>((resolve) => {
+      chrome.storage.local.get([KEYS.SELECTED_RESUME_ID], (result: Record<string, any>) => {
+        resolve(result[KEYS.SELECTED_RESUME_ID] || '');
+      });
+    });
+  } else {
+    return localStorage.getItem(KEYS.SELECTED_RESUME_ID) || '';
+  }
+}
+
+export async function saveSelectedResumeId(id: string): Promise<void> {
+  if (hasChromeStorage) {
+    return new Promise<void>((resolve) => {
+      chrome.storage.local.set({ [KEYS.SELECTED_RESUME_ID]: id }, () => resolve());
+    });
+  } else {
+    localStorage.setItem(KEYS.SELECTED_RESUME_ID, id);
+  }
+}
+
+export async function getPromptTemplate(): Promise<string> {
+  if (hasChromeStorage) {
+    return new Promise<string>((resolve) => {
+      chrome.storage.local.get([KEYS.PROMPT_TEMPLATE], (result: Record<string, any>) => {
+        resolve(result[KEYS.PROMPT_TEMPLATE] || DEFAULT_PROMPT_TEMPLATE);
+      });
+    });
+  } else {
+    return localStorage.getItem(KEYS.PROMPT_TEMPLATE) || DEFAULT_PROMPT_TEMPLATE;
+  }
+}
+
+export async function savePromptTemplate(template: string): Promise<void> {
+  if (hasChromeStorage) {
+    return new Promise<void>((resolve) => {
+      chrome.storage.local.set({ [KEYS.PROMPT_TEMPLATE]: template }, () => resolve());
+    });
+  } else {
+    localStorage.setItem(KEYS.PROMPT_TEMPLATE, template);
+  }
+}

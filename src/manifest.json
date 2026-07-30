@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "推薦Go - AI 求職信與自我介紹生成器",
+  "version": "1.0.0",
+  "description": "自動比對履歷與目標職位說明，運用瀏覽器本地 LLM 模型生成客製化自我介紹與求職信。",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "推薦Go"
+  },
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/index.tsx"]
+    }
+  ]
+}
