@@ -108,8 +108,15 @@ export async function generateWithLLM(
     const stream = session.promptStreaming(fullPrompt);
     let fullResult = '';
     for await (const chunk of stream) {
-      fullResult = chunk;
-      onChunk(fullResult);
+      if (typeof chunk === 'string') {
+        // Handle both cumulative chunks (starting with fullResult) and incremental delta tokens
+        if (chunk.startsWith(fullResult)) {
+          fullResult = chunk;
+        } else {
+          fullResult += chunk;
+        }
+        onChunk(fullResult);
+      }
     }
     return fullResult;
   }
