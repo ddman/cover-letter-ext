@@ -5,7 +5,9 @@
   "description": "自動比對履歷與目標職位說明，運用瀏覽器本地 LLM 模型生成客製化自我介紹與求職信。",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
     "<all_urls>"

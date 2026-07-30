@@ -5,7 +5,9 @@
   "description": "自動比對履歷與目標職位說明，運用瀏覽器本地 LLM 模型生成客製化自我介紹與求職信。",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -21,7 +23,7 @@
   "content_scripts": [
     {
       "js": [
-        "assets/index.tsx-loader-BbzvJEpt.js"
+        "assets/index.tsx-loader-JwLkd2_I.js"
       ],
       "matches": [
         "<all_urls>"
@@ -34,9 +36,9 @@
         "<all_urls>"
       ],
       "resources": [
-        "assets/MainApp-xVTM-9iN.js",
-        "assets/scraper-BSLijAdD.js",
-        "assets/index.tsx-DLaegBIr.js"
+        "assets/MainApp-0Q2_-hKx.js",
+        "assets/scraper-BGeGnqq_.js",
+        "assets/index.tsx-DoaB-mmY.js"
       ],
       "use_dynamic_url": false
     }

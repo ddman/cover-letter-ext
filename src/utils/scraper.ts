@@ -43,7 +43,7 @@ export function getJobDescription(): string {
 }
 
 /**
- * Fallback main text clean extraction algorithm
+ * Fallback main text clean extraction algorithm for DOM context
  */
 export function getCleanMainText(doc: Document = document): string {
   const clone = doc.cloneNode(true) as Document;
@@ -65,46 +65,202 @@ export function getCleanMainText(doc: Document = document): string {
 }
 
 /**
- * Parses raw HTML content string (for background resume scraper)
+ * Parses raw HTML content string safely across both DOM and ServiceWorker environments
  */
 export function parseResumeFromHtml(html: string, url: string): string {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  const hostname = new URL(url).hostname;
+  let resultText = '';
 
-  // CakeResume resume parser
-  if (hostname.includes("cakeresume.com")) {
-    const resumeEl = doc.querySelector('[class*="Resume_content"]') ||
-                     doc.querySelector('.resume-content') ||
-                     doc.querySelector('.page-content') ||
-                     doc.querySelector('[class*="Profile_container"]');
-    if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
-      return cleanText((resumeEl as HTMLElement).innerText);
+  // 1. Try DOMParser if available (DOM window context)
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      const hostname = new URL(url).hostname;
+
+      // CakeResume resume parser
+      if (hostname.includes("cakeresume.com")) {
+        const resumeEl = doc.querySelector('[class*="Resume_content"]') ||
+                         doc.querySelector('.resume-content') ||
+                         doc.querySelector('.page-content') ||
+                         doc.querySelector('[class*="Profile_container"]');
+        if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
+          resultText = cleanText((resumeEl as HTMLElement).innerText);
+        }
+      }
+
+      // 104 resume parser
+      if (!resultText && hostname.includes("104.com.tw")) {
+        const resumeEl = doc.querySelector('.resume-container') ||
+                         doc.querySelector('.main-content') ||
+                         doc.querySelector('.profile-content');
+        if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
+          resultText = cleanText((resumeEl as HTMLElement).innerText);
+        }
+      }
+
+      // LinkedIn resume parser
+      if (!resultText && hostname.includes("linkedin.com")) {
+        const resumeEl = doc.querySelector('.pv-top-card') ||
+                         doc.querySelector('.profile-detail') ||
+                         doc.querySelector('.main-content');
+        if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
+          resultText = cleanText((resumeEl as HTMLElement).innerText);
+        }
+      }
+
+      if (!resultText) {
+        resultText = getCleanMainText(doc);
+      }
+    } catch (e) {
+      console.warn('[推薦Go] DOMParser parse error, falling back to string parsing:', e);
     }
   }
 
-  // 104 resume parser
-  if (hostname.includes("104.com.tw")) {
-    const resumeEl = doc.querySelector('.resume-container') ||
-                     doc.querySelector('.main-content') ||
-                     doc.querySelector('.profile-content');
-    if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
-      return cleanText((resumeEl as HTMLElement).innerText);
+  // 2. Fallback to pure string HTML tag stripper if DOMParser failed or produced sparse text
+  if (!resultText || resultText.length < 20) {
+    resultText = parseHtmlStringWithoutDOM(html);
+  }
+
+  // 3. Fallback to JSON State Extractor (__NEXT_DATA__, JSON-LD, __INITIAL_STATE__)
+  if (!resultText || resultText.length < 20) {
+    const jsonExtractedText = extractTextFromJsonState(html);
+    if (jsonExtractedText && jsonExtractedText.length > resultText.length) {
+      resultText = jsonExtractedText;
     }
   }
 
-  // LinkedIn resume parser
-  if (hostname.includes("linkedin.com")) {
-    const resumeEl = doc.querySelector('.pv-top-card') ||
-                     doc.querySelector('.profile-detail') ||
-                     doc.querySelector('.main-content');
-    if (resumeEl && (resumeEl as HTMLElement).innerText.trim()) {
-      return cleanText((resumeEl as HTMLElement).innerText);
-    }
+  return resultText;
+}
+
+/**
+ * Pure string-based HTML to text parser (Works in Service Worker)
+ */
+export function parseHtmlStringWithoutDOM(html: string): string {
+  if (!html) return '';
+
+  // 1. Remove non-content elements
+  let cleanHtml = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, ' ');
+
+  // 2. Convert block boundaries & breaks to newlines
+  cleanHtml = cleanHtml
+    .replace(/<\/(p|div|li|h1|h2|h3|h4|h5|h6|tr|section|article|header|footer)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<hr\s*\/?>/gi, '\n');
+
+  // 3. Remove all remaining HTML tags
+  let text = cleanHtml.replace(/<[^>]+>/g, ' ');
+
+  // 4. Decode HTML entities
+  text = decodeHtmlEntities(text);
+
+  // 5. Clean whitespace & newlines
+  return cleanText(text);
+}
+
+/**
+ * Extracts readable text embedded inside JSON scripts (__NEXT_DATA__, JSON-LD, __INITIAL_STATE__)
+ */
+export function extractTextFromJsonState(html: string): string {
+  const jsonBlocks: string[] = [];
+
+  // Next.js __NEXT_DATA__
+  const nextDataMatches = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/gi);
+  if (nextDataMatches) {
+    nextDataMatches.forEach(m => {
+      const content = m.replace(/<script[^>]*>/i, '').replace(/<\/script>/i, '');
+      jsonBlocks.push(content);
+    });
   }
 
-  // Fallback parser
-  return getCleanMainText(doc);
+  // JSON-LD scripts
+  const ldJsonMatches = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi);
+  if (ldJsonMatches) {
+    ldJsonMatches.forEach(m => {
+      const content = m.replace(/<script[^>]*>/i, '').replace(/<\/script>/i, '');
+      jsonBlocks.push(content);
+    });
+  }
+
+  // window.__INITIAL_STATE__ or window.PAGE_DATA
+  const varMatches = html.match(/window\.(?:__INITIAL_STATE__|PAGE_DATA|__NUXT__|__PRELOADED_STATE__)\s*=\s*(\{[\s\S]*?\});/gi);
+  if (varMatches) {
+    varMatches.forEach(m => {
+      const jsonStr = m.replace(/^window\.[a-zA-Z0-9_]+\s*=\s*/, '').replace(/;$/, '');
+      jsonBlocks.push(jsonStr);
+    });
+  }
+
+  const textPieces: string[] = [];
+
+  jsonBlocks.forEach(jsonStr => {
+    try {
+      const parsed = JSON.parse(jsonStr);
+      collectStringsFromObject(parsed, textPieces);
+    } catch (e) {
+      // Ignore JSON parse errors
+    }
+  });
+
+  return cleanText(textPieces.join('\n'));
+}
+
+function collectStringsFromObject(obj: any, results: string[], depth = 0) {
+  if (!obj || depth > 12) return;
+
+  if (typeof obj === 'string') {
+    const trimmed = obj.trim();
+    if (
+      trimmed.length > 2 &&
+      !trimmed.startsWith('http://') &&
+      !trimmed.startsWith('https://') &&
+      !trimmed.startsWith('data:') &&
+      !trimmed.startsWith('/') &&
+      !trimmed.includes('<svg') &&
+      !trimmed.includes('{')
+    ) {
+      results.push(trimmed);
+    }
+    return;
+  }
+
+  if (Array.isArray(obj)) {
+    obj.forEach(item => collectStringsFromObject(item, results, depth + 1));
+    return;
+  }
+
+  if (typeof obj === 'object') {
+    const priorityKeys = [
+      'name', 'title', 'summary', 'description', 'about', 'experience', 'experiences',
+      'education', 'skills', 'biography', 'content', 'headline', 'companyName', 'jobTitle'
+    ];
+    for (const key of priorityKeys) {
+      if (key in obj) {
+        collectStringsFromObject(obj[key], results, depth + 1);
+      }
+    }
+    for (const key in obj) {
+      if (!priorityKeys.includes(key)) {
+        collectStringsFromObject(obj[key], results, depth + 1);
+      }
+    }
+  }
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/&#([0-9]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 10)));
 }
 
 function cleanText(text: string): string {
