@@ -1,3 +1,12 @@
+export type AIProvider = 'google' | 'chrome-builtin';
+
+export interface AISettings {
+  provider: AIProvider;
+  model: string;
+  apiKey: string;
+  isConfigured: boolean;
+}
+
 export interface ResumeItem {
   id: string;
   name: string;
@@ -25,6 +34,7 @@ export interface JobDescriptionData {
   hostname: string;
 }
 
-export type ActiveTab = 'recommend' | 'resumes' | 'prompt';
+export type ActiveTab = 'recommend' | 'ai-settings' | 'resumes' | 'prompt';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+

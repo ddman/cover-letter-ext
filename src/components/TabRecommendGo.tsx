@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Check, X, Loader2, Sparkles, Copy, RotateCcw, AlertTriangle, FileText } from 'lucide-react';
-import { ResumeItem, LLMStatus } from '../types';
+import { Check, X, Loader2, Sparkles, Copy, RotateCcw, AlertTriangle, FileText, Settings } from 'lucide-react';
+import { ResumeItem, LLMStatus, AISettings } from '../types';
 
 interface TabRecommendGoProps {
   llmStatus: LLMStatus;
+  aiSettings: AISettings;
+  onGoToAISettings: () => void;
   resumes: ResumeItem[];
   selectedResumeId: string;
   onSelectResume: (id: string) => void;
@@ -17,6 +19,8 @@ interface TabRecommendGoProps {
 
 export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
   llmStatus,
+  aiSettings,
+  onGoToAISettings,
   resumes,
   selectedResumeId,
   onSelectResume,
@@ -59,14 +63,36 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           
-          {/* Check 1: LLM Status */}
+          {/* Check 1: AI Provider & LLM Status */}
           <div className="checklist-item">
-            <div className="checklist-info">
+            <div className="checklist-info" style={{ flex: 1 }}>
               <span className={`status-badge ${llmStatus.ok ? 'ok' : llmStatus.status === 'downloading' ? 'loading' : 'fail'}`}>
                 {llmStatus.ok ? <Check size={14} /> : llmStatus.status === 'downloading' ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
               </span>
-              <div>
-                <div style={{ fontWeight: 600 }}>本地瀏覽器 LLM</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontWeight: 600 }}>
+                    AI 引擎：{aiSettings.provider === 'google' ? 'Google Gemini API' : '瀏覽器內建 AI'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onGoToAISettings}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--accent-primary)',
+                      fontSize: '11px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      padding: 0
+                    }}
+                  >
+                    <Settings size={12} />
+                    <span>設定</span>
+                  </button>
+                </div>
                 <div style={{ fontSize: '11px', color: llmStatus.ok ? 'var(--success)' : 'var(--text-muted)' }}>
                   {llmStatus.message}
                 </div>
@@ -137,9 +163,25 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
           }}>
             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
             <div>
-              <strong>功能無法執行：</strong> {llmStatus.message}。
+              <strong>AI 服務尚未就緒：</strong> {llmStatus.message}。
               <div style={{ fontSize: '11px', marginTop: '4px', opacity: 0.9 }}>
-                💡 請確認在 Chrome 瀏覽器網址列開啟 <code>chrome://flags/#prompt-api-for-gemini-nano</code> 並啟用實驗功能。
+                💡 建議切換至 
+                <button
+                  type="button"
+                  onClick={onGoToAISettings}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#60a5fa',
+                    textDecoration: 'underline',
+                    cursor: 'pointer',
+                    padding: '0 2px',
+                    fontWeight: 600
+                  }}
+                >
+                  AI 設定
+                </button> 
+                切換成 Google Gemini API 獲得更快速的回應體驗。
               </div>
             </div>
           </div>

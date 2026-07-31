@@ -1,4 +1,4 @@
-import { ResumeItem } from '../types';
+import { ResumeItem, AISettings } from '../types';
 import { DEFAULT_PROMPT_TEMPLATE } from './constants';
 
 const KEYS = {
@@ -6,6 +6,14 @@ const KEYS = {
   SELECTED_RESUME_ID: 'cover_letter_selected_resume_id',
   PROMPT_TEMPLATE: 'cover_letter_prompt_template',
   THEME_MODE: 'cover_letter_theme_mode',
+  AI_SETTINGS: 'cover_letter_ai_settings',
+};
+
+export const DEFAULT_AI_SETTINGS: AISettings = {
+  provider: 'chrome-builtin',
+  model: 'built-in',
+  apiKey: '',
+  isConfigured: false,
 };
 
 const hasChromeStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
@@ -102,3 +110,31 @@ export async function saveStoredThemeMode(mode: 'system' | 'light' | 'dark'): Pr
     localStorage.setItem(KEYS.THEME_MODE, mode);
   }
 }
+
+export async function getAISettings(): Promise<AISettings> {
+  if (hasChromeStorage) {
+    return new Promise<AISettings>((resolve) => {
+      chrome.storage.local.get([KEYS.AI_SETTINGS], (result: Record<string, any>) => {
+        resolve(result[KEYS.AI_SETTINGS] || DEFAULT_AI_SETTINGS);
+      });
+    });
+  } else {
+    try {
+      const data = localStorage.getItem(KEYS.AI_SETTINGS);
+      return data ? JSON.parse(data) : DEFAULT_AI_SETTINGS;
+    } catch {
+      return DEFAULT_AI_SETTINGS;
+    }
+  }
+}
+
+export async function saveAISettings(settings: AISettings): Promise<void> {
+  if (hasChromeStorage) {
+    return new Promise<void>((resolve) => {
+      chrome.storage.local.set({ [KEYS.AI_SETTINGS]: settings }, () => resolve());
+    });
+  } else {
+    localStorage.setItem(KEYS.AI_SETTINGS, JSON.stringify(settings));
+  }
+}
+

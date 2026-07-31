@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, FileText, Settings2, X, Moon, Sun, Monitor } from 'lucide-react';
+import { Sparkles, Bot, FileText, Settings2, X, Moon, Sun, Monitor } from 'lucide-react';
 import { MascotLogo } from './MascotLogo';
 import { TabRecommendGo } from './TabRecommendGo';
+import { TabAISettings } from './TabAISettings';
 import { TabResumeManager } from './TabResumeManager';
 import { TabPromptEditor } from './TabPromptEditor';
 import { ResumePreviewModal } from './ResumePreviewModal';
-import { ActiveTab, ResumeItem, LLMStatus, ThemeMode } from '../types';
-import { testLLMAvailability, generateWithLLM } from '../utils/llm';
+import { ActiveTab, ResumeItem, LLMStatus, ThemeMode, AISettings } from '../types';
+import { testAISettings, generateWithLLM } from '../utils/llm';
 import { getJobDescription } from '../utils/scraper';
 import {
   getStoredResumes,
@@ -17,6 +18,9 @@ import {
   savePromptTemplate,
   getStoredThemeMode,
   saveStoredThemeMode,
+  getAISettings,
+  saveAISettings,
+  DEFAULT_AI_SETTINGS,
 } from '../utils/storage';
 
 interface MainAppProps {
@@ -27,10 +31,11 @@ interface MainAppProps {
 export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('recommend');
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [aiSettings, setAiSettings] = useState<AISettings>(DEFAULT_AI_SETTINGS);
   const [llmStatus, setLlmStatus] = useState<LLMStatus>({
     ok: false,
     status: 'checking',
-    message: '正在檢查本地語言模型...',
+    message: '正在初始化 AI 設定...',
   });
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [selectedResumeId, setSelectedResumeIdState] = useState<string>('');
@@ -47,9 +52,22 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   }, []);
 
   const initApp = async () => {
-    // 1. Test LLM Availability
-    const status = await testLLMAvailability();
-    setLlmStatus(status);
+    // 1. Load stored AI Settings
+    const storedAISettings = await getAISettings();
+    setAiSettings(storedAISettings);
+
+    // Rule: "首頁只要有設定過，就不會再跑初始化的測試"
+    if (storedAISettings.isConfigured) {
+      setLlmStatus({
+        ok: true,
+        status: 'ready',
+        message: `當前模式：${storedAISettings.provider === 'google' ? 'Google Gemini API' : '瀏覽器內建 AI'} (${storedAISettings.model})`,
+      });
+    } else {
+      // Run initial check if not explicitly configured yet
+      const status = await testAISettings(storedAISettings);
+      setLlmStatus(status);
+    }
 
     // 2. Load stored theme
     const mode = await getStoredThemeMode();
@@ -88,6 +106,12 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
       themeMode === 'light' ? 'dark' : 'system';
     setThemeMode(nextMode);
     await saveStoredThemeMode(nextMode);
+  };
+
+  const handleSaveAISettings = async (newSettings: AISettings, status: LLMStatus) => {
+    setAiSettings(newSettings);
+    setLlmStatus(status);
+    await saveAISettings(newSettings);
   };
 
   const handleSelectResume = async (id: string) => {
@@ -188,6 +212,7 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         promptTemplate,
         jdText,
         resume.content,
+        aiSettings,
         (chunk) => setGeneratedResult(chunk)
       );
     } catch (err: any) {
@@ -245,6 +270,14 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         </button>
 
         <button
+          className={`tab-btn ${activeTab === 'ai-settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ai-settings')}
+        >
+          <Bot size={16} />
+          <span>AI 設定</span>
+        </button>
+
+        <button
           className={`tab-btn ${activeTab === 'resumes' ? 'active' : ''}`}
           onClick={() => setActiveTab('resumes')}
         >
@@ -266,6 +299,8 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         {activeTab === 'recommend' && (
           <TabRecommendGo
             llmStatus={llmStatus}
+            aiSettings={aiSettings}
+            onGoToAISettings={() => setActiveTab('ai-settings')}
             resumes={resumes}
             selectedResumeId={selectedResumeId}
             onSelectResume={handleSelectResume}
@@ -275,6 +310,13 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
             generatedResult={generatedResult}
+          />
+        )}
+
+        {activeTab === 'ai-settings' && (
+          <TabAISettings
+            aiSettings={aiSettings}
+            onSaveAISettings={handleSaveAISettings}
           />
         )}
 
