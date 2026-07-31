@@ -1,45 +1,88 @@
+import { SITE_SELECTOR_CONFIGS } from './constants';
+
+export interface JobDescriptionParts {
+  title: string;
+  description: string;
+  requirement: string;
+  other: string;
+}
+
 /**
- * Scrapes job description from target DOM or current window
+ * Extracts text from a DOM element using a comma-separated selector string.
+ * Tries each selector in order, returns the first match.
  */
-export function getJobDescription(): string {
+function extractBySelectorList(selectorList: string): string {
+  if (typeof document === 'undefined') return '';
+  const selectors = selectorList.split(',').map(s => s.trim());
+  for (const selector of selectors) {
+    try {
+      const el = document.querySelector(selector);
+      if (el && (el as HTMLElement).innerText.trim()) {
+        return (el as HTMLElement).innerText.trim();
+      }
+    } catch (e) {
+      // Ignore invalid selectors
+    }
+  }
+  return '';
+}
+
+/**
+ * Scrapes structured job description parts from the current page DOM.
+ * Uses configurable site selectors from SITE_SELECTOR_CONFIGS.
+ */
+export function getJobDescriptionParts(): JobDescriptionParts {
+  const result: JobDescriptionParts = { title: '', description: '', requirement: '', other: '' };
+
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return '';
+    return result;
   }
 
   const hostname = window.location.hostname;
 
-  // 104 人力銀行
-  if (hostname.includes("104.com.tw")) {
-    const jobDescriptionEl = document.querySelector(".job-description__content") ||
-                             document.querySelector(".job-description") ||
-                             document.querySelector("[data-qa-id='job-description']");
-    if (jobDescriptionEl && (jobDescriptionEl as HTMLElement).innerText.trim()) {
-      return (jobDescriptionEl as HTMLElement).innerText.trim();
+  // Find matching site config
+  const siteConfig = SITE_SELECTOR_CONFIGS.find(cfg => hostname.includes(cfg.hostname));
+
+  if (siteConfig) {
+    if (siteConfig.selectors.title) {
+      result.title = extractBySelectorList(siteConfig.selectors.title);
+    }
+    if (siteConfig.selectors.description) {
+      result.description = extractBySelectorList(siteConfig.selectors.description);
+    }
+    if (siteConfig.selectors.requirement) {
+      result.requirement = extractBySelectorList(siteConfig.selectors.requirement);
+    }
+    if (siteConfig.selectors.other) {
+      result.other = extractBySelectorList(siteConfig.selectors.other);
     }
   }
 
-  // LinkedIn
-  if (hostname.includes("linkedin.com")) {
-    const jobDescriptionEl = document.querySelector("#job-details") ||
-                             document.querySelector(".jobs-description") ||
-                             document.querySelector(".jobs-box__html-content");
-    if (jobDescriptionEl && (jobDescriptionEl as HTMLElement).innerText.trim()) {
-      return (jobDescriptionEl as HTMLElement).innerText.trim();
-    }
+  // Fallback: if no description was found via selectors, use generic extraction
+  if (!result.description || result.description.trim().length < 10) {
+    result.description = getCleanMainText();
   }
 
-  // CakeResume
-  if (hostname.includes("cakeresume.com")) {
-    const jobDescriptionEl = document.querySelector('[class*="JobDescription_description"]') ||
-                             document.querySelector('[class*="JobDescription_wrapper"]') ||
-                             document.querySelector('.job-description');
-    if (jobDescriptionEl && (jobDescriptionEl as HTMLElement).innerText.trim()) {
-      return (jobDescriptionEl as HTMLElement).innerText.trim();
-    }
+  // Fallback title from document.title
+  if (!result.title) {
+    result.title = document.title || '';
   }
 
-  // Fallback: 回歸通用內文清理演算法
-  return getCleanMainText();
+  return result;
+}
+
+/**
+ * Returns combined raw text of all job description parts.
+ * Backward-compatible replacement for the old getJobDescription().
+ */
+export function getJobDescription(): string {
+  const parts = getJobDescriptionParts();
+  const sections: string[] = [];
+  if (parts.title) sections.push(`職缺名稱：${parts.title}`);
+  if (parts.description) sections.push(`工作說明：\n${parts.description}`);
+  if (parts.requirement) sections.push(`條件要求：\n${parts.requirement}`);
+  if (parts.other) sections.push(`其他條件：\n${parts.other}`);
+  return sections.join('\n\n') || '';
 }
 
 /**

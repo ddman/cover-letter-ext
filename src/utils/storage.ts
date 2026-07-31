@@ -1,10 +1,8 @@
 import { ResumeItem, AISettings } from '../types';
-import { DEFAULT_PROMPT_TEMPLATE } from './constants';
 
 const KEYS = {
   RESUMES: 'cover_letter_resumes',
   SELECTED_RESUME_ID: 'cover_letter_selected_resume_id',
-  PROMPT_TEMPLATE: 'cover_letter_prompt_template',
   THEME_MODE: 'cover_letter_theme_mode',
   AI_SETTINGS: 'cover_letter_ai_settings',
 };
@@ -67,28 +65,6 @@ export async function saveSelectedResumeId(id: string): Promise<void> {
   }
 }
 
-export async function getPromptTemplate(): Promise<string> {
-  if (hasChromeStorage) {
-    return new Promise<string>((resolve) => {
-      chrome.storage.local.get([KEYS.PROMPT_TEMPLATE], (result: Record<string, any>) => {
-        resolve(result[KEYS.PROMPT_TEMPLATE] || DEFAULT_PROMPT_TEMPLATE);
-      });
-    });
-  } else {
-    return localStorage.getItem(KEYS.PROMPT_TEMPLATE) || DEFAULT_PROMPT_TEMPLATE;
-  }
-}
-
-export async function savePromptTemplate(template: string): Promise<void> {
-  if (hasChromeStorage) {
-    return new Promise<void>((resolve) => {
-      chrome.storage.local.set({ [KEYS.PROMPT_TEMPLATE]: template }, () => resolve());
-    });
-  } else {
-    localStorage.setItem(KEYS.PROMPT_TEMPLATE, template);
-  }
-}
-
 export async function getStoredThemeMode(): Promise<'system' | 'light' | 'dark'> {
   if (hasChromeStorage) {
     return new Promise<'system' | 'light' | 'dark'>((resolve) => {
@@ -137,4 +113,3 @@ export async function saveAISettings(settings: AISettings): Promise<void> {
     localStorage.setItem(KEYS.AI_SETTINGS, JSON.stringify(settings));
   }
 }
-

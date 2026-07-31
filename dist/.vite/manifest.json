@@ -5,46 +5,46 @@
     "src": "../../../../@crx/manifest",
     "isEntry": true
   },
-  "_MainApp-DYrqJ54f.js": {
-    "file": "assets/MainApp-DYrqJ54f.js",
+  "_MainApp-DyzSwL8O.js": {
+    "file": "assets/MainApp-DyzSwL8O.js",
     "name": "MainApp",
     "imports": [
-      "_scraper-BGeGnqq_.js"
+      "_scraper-l5AjNQ6C.js"
     ]
   },
-  "_index.tsx-loader-DlgTun_r.js": {
-    "file": "assets/index.tsx-loader-DlgTun_r.js",
-    "src": "_index.tsx-loader-DlgTun_r.js"
+  "_index.tsx-loader-q3VoW_9O.js": {
+    "file": "assets/index.tsx-loader-q3VoW_9O.js",
+    "src": "_index.tsx-loader-q3VoW_9O.js"
   },
-  "_scraper-BGeGnqq_.js": {
-    "file": "assets/scraper-BGeGnqq_.js",
+  "_scraper-l5AjNQ6C.js": {
+    "file": "assets/scraper-l5AjNQ6C.js",
     "name": "scraper"
   },
   "src/background/index.ts": {
-    "file": "assets/index.ts-DZ45OIb8.js",
+    "file": "assets/index.ts-oUv6WqmL.js",
     "name": "index.ts",
     "src": "src/background/index.ts",
     "isEntry": true,
     "imports": [
-      "_scraper-BGeGnqq_.js"
+      "_scraper-l5AjNQ6C.js"
     ]
   },
   "src/content/index.tsx": {
-    "file": "assets/index.tsx-c6zTKGjG.js",
+    "file": "assets/index.tsx-CqorHi1m.js",
     "name": "index.tsx",
     "src": "src/content/index.tsx",
     "isEntry": true,
     "imports": [
-      "_MainApp-DYrqJ54f.js"
+      "_MainApp-DyzSwL8O.js"
     ]
   },
   "src/popup/index.html": {
-    "file": "assets/index.html-D99m4nzW.js",
+    "file": "assets/index.html-CJ8UwRIR.js",
     "name": "index.html",
     "src": "src/popup/index.html",
     "isEntry": true,
     "imports": [
-      "_MainApp-DYrqJ54f.js"
+      "_MainApp-DyzSwL8O.js"
     ],
     "css": [
       "assets/index-C8IY_0mC.css"

@@ -1,21 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Bot, FileText, Settings2, X, Moon, Sun, Monitor } from 'lucide-react';
+import { Sparkles, Bot, FileText, X, Moon, Sun, Monitor } from 'lucide-react';
 import { MascotLogo } from './MascotLogo';
 import { TabRecommendGo } from './TabRecommendGo';
 import { TabAISettings } from './TabAISettings';
 import { TabResumeManager } from './TabResumeManager';
-import { TabPromptEditor } from './TabPromptEditor';
 import { ResumePreviewModal } from './ResumePreviewModal';
 import { ActiveTab, ResumeItem, LLMStatus, ThemeMode, AISettings } from '../types';
-import { testAISettings, generateWithLLM } from '../utils/llm';
+import { testAISettings } from '../utils/llm';
 import { getJobDescription } from '../utils/scraper';
 import {
   getStoredResumes,
   saveStoredResumes,
   getSelectedResumeId,
   saveSelectedResumeId,
-  getPromptTemplate,
-  savePromptTemplate,
   getStoredThemeMode,
   saveStoredThemeMode,
   getAISettings,
@@ -41,9 +38,6 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   const [selectedResumeId, setSelectedResumeIdState] = useState<string>('');
   const [jobDescriptionText, setJobDescriptionText] = useState<string>('');
   const [jobSourceUrl, setJobSourceUrl] = useState<string>('');
-  const [promptTemplate, setPromptTemplateState] = useState<string>('');
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [generatedResult, setGeneratedResult] = useState<string>('');
   const [previewResume, setPreviewResume] = useState<ResumeItem | null>(null);
 
   // Initialize data on mount
@@ -73,7 +67,7 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     const mode = await getStoredThemeMode();
     setThemeMode(mode);
 
-    // 3. Load stored Resumes & Selected ID & Prompt
+    // 3. Load stored Resumes & Selected ID
     const storedResumes = await getStoredResumes();
     setResumes(storedResumes);
 
@@ -84,9 +78,6 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
       setSelectedResumeIdState(storedResumes[0].id);
       saveSelectedResumeId(storedResumes[0].id);
     }
-
-    const template = await getPromptTemplate();
-    setPromptTemplateState(template);
 
     // 4. Detect Job Description from current page
     try {
@@ -117,11 +108,6 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   const handleSelectResume = async (id: string) => {
     setSelectedResumeIdState(id);
     await saveSelectedResumeId(id);
-  };
-
-  const handleSavePrompt = async (newTemplate: string) => {
-    setPromptTemplateState(newTemplate);
-    await savePromptTemplate(newTemplate);
   };
 
   const fetchResumeFromBackground = async (url: string): Promise<string> => {
@@ -204,22 +190,12 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     }
   };
 
-  const handleGenerate = async (resume: ResumeItem, jdText: string) => {
-    setIsGenerating(true);
-    setGeneratedResult('');
-    try {
-      await generateWithLLM(
-        promptTemplate,
-        jdText,
-        resume.content,
-        aiSettings,
-        (chunk) => setGeneratedResult(chunk)
-      );
-    } catch (err: any) {
-      setGeneratedResult(`❌ 生成失敗：${err?.message || err}`);
-    } finally {
-      setIsGenerating(false);
-    }
+  const handleUpdateResume = async (id: string, updates: Partial<ResumeItem>) => {
+    const updated = resumes.map(r =>
+      r.id === id ? { ...r, ...updates } : r
+    );
+    setResumes(updated);
+    await saveStoredResumes(updated);
   };
 
   return (
@@ -284,14 +260,6 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
           <FileText size={16} />
           <span>履歷維護</span>
         </button>
-
-        <button
-          className={`tab-btn ${activeTab === 'prompt' ? 'active' : ''}`}
-          onClick={() => setActiveTab('prompt')}
-        >
-          <Settings2 size={16} />
-          <span>提示文案</span>
-        </button>
       </nav>
 
       {/* Tab Content */}
@@ -306,10 +274,6 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
             onSelectResume={handleSelectResume}
             jobDescriptionText={jobDescriptionText}
             jobSourceUrl={jobSourceUrl}
-            promptTemplate={promptTemplate}
-            onGenerate={handleGenerate}
-            isGenerating={isGenerating}
-            generatedResult={generatedResult}
           />
         )}
 
@@ -323,17 +287,12 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         {activeTab === 'resumes' && (
           <TabResumeManager
             resumes={resumes}
+            aiSettings={aiSettings}
             onAddResume={handleAddResume}
             onFetchResume={handleFetchResume}
             onDeleteResume={handleDeleteResume}
             onPreviewResume={(r) => setPreviewResume(r)}
-          />
-        )}
-
-        {activeTab === 'prompt' && (
-          <TabPromptEditor
-            promptTemplate={promptTemplate}
-            onSavePrompt={handleSavePrompt}
+            onUpdateResume={handleUpdateResume}
           />
         )}
       </main>

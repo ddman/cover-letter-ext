@@ -7,11 +7,22 @@ export interface AISettings {
   isConfigured: boolean;
 }
 
+export interface ResumeStructuredData {
+  hard_skills: {
+    core: string[];
+    secondary: string[];
+  };
+  soft_skills: string[];
+  education_background: string;
+  suitable_roles: string[];
+}
+
 export interface ResumeItem {
   id: string;
   name: string;
   url: string;
   content: string;
+  structuredData?: ResumeStructuredData;
   lastFetchedAt?: string;
   fetching?: boolean;
   error?: string;
@@ -34,7 +45,55 @@ export interface JobDescriptionData {
   hostname: string;
 }
 
-export type ActiveTab = 'recommend' | 'ai-settings' | 'resumes' | 'prompt';
+export interface JobStructuredData {
+  job_title: string;
+  hard_skills_required: {
+    must_have: string[];
+    nice_to_have: string[];
+  };
+  soft_skills_required: string[];
+  education_and_exp_required: string;
+}
+
+export interface MatchDimension {
+  dimension_name: string;
+  score: number;
+  resume_summary: string;
+  job_requirement: string;
+  gap_analysis: string;
+}
+
+export interface MatchEvaluation {
+  total_score: number;
+  max_score: number;
+  overall_summary: string;
+  dimensions: MatchDimension[];
+}
+
+export interface CoverLetterResult {
+  title: string;
+  content: string;
+  highlight_bullets: string[];
+}
+
+export interface AnalysisResult {
+  match_evaluation: MatchEvaluation;
+  cover_letter: CoverLetterResult;
+}
+
+export type AnalysisStep = 'idle' | 'analyzing-jd' | 'matching' | 'done' | 'error';
+
+export interface SiteSelectorConfig {
+  hostname: string;
+  siteName: string;
+  selectors: {
+    title?: string;
+    description?: string;
+    requirement?: string;
+    other?: string;
+  };
+}
+
+export type ActiveTab = 'recommend' | 'ai-settings' | 'resumes';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-

@@ -1,4 +1,5 @@
-import { LLMStatus, AISettings } from '../types';
+import { LLMStatus, AISettings, ResumeStructuredData, JobStructuredData, AnalysisResult } from '../types';
+import { RESUME_ANALYSIS_PROMPT, JD_ANALYSIS_PROMPT, MATCH_AND_COVER_LETTER_PROMPT } from './constants';
 
 /**
  * Resolves the global LanguageModel API object in modern Chrome
@@ -162,10 +163,26 @@ async function generateWithGoogleGemini(
   apiKey: string,
   model: string,
   fullPrompt: string,
+  systemPrompt?: string,
   onChunk?: (chunk: string) => void
 ): Promise<string> {
   const targetModel = model || 'gemini-2.5-flash';
   const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:streamGenerateContent?key=${apiKey.trim()}&alt=sse`;
+
+  const requestBody: any = {
+    contents: [
+      {
+        role: 'user',
+        parts: [{ text: fullPrompt }]
+      }
+    ],
+  };
+
+  if (systemPrompt) {
+    requestBody.systemInstruction = {
+      parts: [{ text: systemPrompt }]
+    };
+  }
 
   try {
     const response = await fetch(sseUrl, {
@@ -173,17 +190,7 @@ async function generateWithGoogleGemini(
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: fullPrompt }]
-          }
-        ],
-        systemInstruction: {
-          parts: [{ text: '你是一位專業的求職面試顧問。請根據求職者履歷與職缺描述，撰寫高質感的自我介紹。' }]
-        }
-      })
+      body: JSON.stringify(requestBody)
     });
 
     if (!response.ok) {
@@ -206,7 +213,7 @@ async function generateWithGoogleGemini(
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
-      buffer = lines.pop() || ''; // Keep trailing incomplete line in buffer
+      buffer = lines.pop() || '';
 
       for (const line of lines) {
         const trimmed = line.trim();
@@ -244,12 +251,16 @@ async function generateWithGoogleGemini(
   } catch (err: any) {
     // Fallback to non-streaming generateContent if stream fail
     const standardUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey.trim()}`;
+    const fallbackBody: any = {
+      contents: [{ parts: [{ text: fullPrompt }] }]
+    };
+    if (systemPrompt) {
+      fallbackBody.systemInstruction = { parts: [{ text: systemPrompt }] };
+    }
     const fallbackRes = await fetch(standardUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }]
-      })
+      body: JSON.stringify(fallbackBody)
     });
     const fallbackData = await fallbackRes.json();
     if (!fallbackRes.ok) {
@@ -262,7 +273,54 @@ async function generateWithGoogleGemini(
 }
 
 /**
- * Generates cover letter using active provider in AISettings
+ * Internal: Call LLM for a non-streaming text response (used for JSON analysis steps)
+ */
+async function callLLMForText(
+  prompt: string,
+  settings: AISettings,
+  systemPrompt?: string
+): Promise<string> {
+  if (settings.provider === 'google') {
+    return await generateWithGoogleGemini(
+      settings.apiKey,
+      settings.model,
+      prompt,
+      systemPrompt
+    );
+  }
+
+  // Built-in Chrome LLM
+  const LM = getLanguageModelAPI();
+  if (!LM) {
+    throw new Error('瀏覽器不支援 LanguageModel API');
+  }
+
+  const session = await LM.create({
+    systemPrompt: systemPrompt || '你是一位專業的分析助手。請只輸出 JSON 格式。'
+  });
+
+  return await session.prompt(prompt);
+}
+
+/**
+ * Extract JSON from LLM response text that may contain markdown code fences
+ */
+function extractJSONFromText(text: string): string {
+  // Try to extract from ```json ... ``` or ``` ... ``` blocks
+  const jsonBlockMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
+  if (jsonBlockMatch) {
+    return jsonBlockMatch[1].trim();
+  }
+  // Try to find the first { ... } block
+  const braceMatch = text.match(/\{[\s\S]*\}/);
+  if (braceMatch) {
+    return braceMatch[0].trim();
+  }
+  return text.trim();
+}
+
+/**
+ * Generates cover letter using active provider in AISettings (legacy - kept for compatibility)
  */
 export async function generateWithLLM(
   promptTemplate: string,
@@ -280,6 +338,7 @@ export async function generateWithLLM(
       settings.apiKey,
       settings.model,
       fullPrompt,
+      '你是一位專業的求職面試顧問。請根據求職者履歷與職缺描述，撰寫高質感的自我介紹。',
       onChunk
     );
   }
@@ -315,4 +374,138 @@ export async function generateWithLLM(
   const result = await session.prompt(fullPrompt);
   if (onChunk) onChunk(result);
   return result;
+}
+
+/**
+ * Module A: Analyze resume text into structured JSON
+ */
+export async function analyzeResumeStructure(
+  resumeText: string,
+  settings: AISettings
+): Promise<ResumeStructuredData> {
+  const prompt = RESUME_ANALYSIS_PROMPT.replace('{履歷}', resumeText);
+  const rawResponse = await callLLMForText(prompt, settings);
+  const jsonStr = extractJSONFromText(rawResponse);
+  
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return {
+      hard_skills: {
+        core: parsed.hard_skills?.core || [],
+        secondary: parsed.hard_skills?.secondary || [],
+      },
+      soft_skills: parsed.soft_skills || [],
+      education_background: parsed.education_background || '',
+      suitable_roles: parsed.suitable_roles || [],
+    };
+  } catch (e) {
+    throw new Error(`履歷結構化分析失敗：AI 回傳非有效 JSON 格式。原始回應：${rawResponse.substring(0, 200)}`);
+  }
+}
+
+/**
+ * Module B: Analyze job description text into structured JSON
+ */
+export async function analyzeJobDescription(
+  jdText: string,
+  settings: AISettings
+): Promise<JobStructuredData> {
+  const prompt = JD_ANALYSIS_PROMPT.replace('{職缺內容}', jdText);
+  const rawResponse = await callLLMForText(prompt, settings);
+  const jsonStr = extractJSONFromText(rawResponse);
+
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return {
+      job_title: parsed.job_title || '',
+      hard_skills_required: {
+        must_have: parsed.hard_skills_required?.must_have || [],
+        nice_to_have: parsed.hard_skills_required?.nice_to_have || [],
+      },
+      soft_skills_required: parsed.soft_skills_required || [],
+      education_and_exp_required: parsed.education_and_exp_required || '',
+    };
+  } catch (e) {
+    throw new Error(`職缺結構化分析失敗：AI 回傳非有效 JSON 格式。原始回應：${rawResponse.substring(0, 200)}`);
+  }
+}
+
+/**
+ * Module C+D: Match evaluation + Cover letter generation
+ */
+export async function generateMatchAndCoverLetter(
+  resumeData: ResumeStructuredData,
+  jobData: JobStructuredData,
+  settings: AISettings,
+  onChunk?: (chunk: string) => void
+): Promise<AnalysisResult> {
+  const prompt = MATCH_AND_COVER_LETTER_PROMPT
+    .replace('{求職者摘要}', JSON.stringify(resumeData, null, 2))
+    .replace('{職缺需求摘要}', JSON.stringify(jobData, null, 2));
+
+  let rawResponse: string;
+
+  if (settings.provider === 'google') {
+    rawResponse = await generateWithGoogleGemini(
+      settings.apiKey,
+      settings.model,
+      prompt,
+      '你是一位高階 HR 專家與職涯顧問。請嚴格按照指定 JSON 格式輸出，不要包含 markdown 標記。',
+      onChunk
+    );
+  } else {
+    const LM = getLanguageModelAPI();
+    if (!LM) {
+      throw new Error('瀏覽器不支援 LanguageModel API');
+    }
+    const session = await LM.create({
+      systemPrompt: '你是一位高階 HR 專家與職涯顧問。請嚴格按照指定 JSON 格式輸出，不要包含 markdown 標記。'
+    });
+
+    if (typeof session.promptStreaming === 'function' && onChunk) {
+      const stream = session.promptStreaming(prompt);
+      let fullResult = '';
+      for await (const chunk of stream) {
+        if (typeof chunk === 'string') {
+          if (chunk.startsWith(fullResult)) {
+            fullResult = chunk;
+          } else {
+            fullResult += chunk;
+          }
+          onChunk(fullResult);
+        }
+      }
+      rawResponse = fullResult;
+    } else {
+      rawResponse = await session.prompt(prompt);
+      if (onChunk) onChunk(rawResponse);
+    }
+  }
+
+  const jsonStr = extractJSONFromText(rawResponse);
+
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return {
+      match_evaluation: {
+        total_score: parsed.match_evaluation?.total_score || 0,
+        max_score: parsed.match_evaluation?.max_score || 20,
+        overall_summary: parsed.match_evaluation?.overall_summary || '',
+        dimensions: (parsed.match_evaluation?.dimensions || []).map((d: any) => ({
+          dimension_name: d.dimension_name || '',
+          score: d.score || 0,
+          resume_summary: d.resume_summary || '',
+          job_requirement: d.job_requirement || '',
+          gap_analysis: d.gap_analysis || '',
+        })),
+      },
+      cover_letter: {
+        title: parsed.cover_letter?.title || '',
+        content: parsed.cover_letter?.content || '',
+        highlight_bullets: parsed.cover_letter?.highlight_bullets || [],
+      },
+    };
+  } catch (e) {
+    throw new Error(`匹配評估與推薦信生成失敗：AI 回傳非有效 JSON 格式。原始回應：${rawResponse.substring(0, 300)}`);
+  }
 }
