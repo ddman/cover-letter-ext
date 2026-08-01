@@ -1,5 +1,12 @@
 export type AIProvider = 'google' | 'chrome-builtin';
 
+export interface GoogleModelOption {
+  value: string;
+  label: string;
+  description?: string;
+  isDefault?: boolean;
+}
+
 export interface AISettings {
   provider: AIProvider;
   model: string;

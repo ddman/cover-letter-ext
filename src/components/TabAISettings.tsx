@@ -1,26 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Bot, Key, Cpu, Check, AlertCircle, Loader2, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { Bot, Key, Cpu, Check, AlertCircle, Loader2, ExternalLink, Eye, EyeOff, Wrench } from 'lucide-react';
 import { AISettings, AIProvider, LLMStatus } from '../types';
 import { testAISettings } from '../utils/llm';
+import { GOOGLE_MODEL_CONFIGS } from '../utils/constants';
 
 interface TabAISettingsProps {
   aiSettings: AISettings;
   onSaveAISettings: (settings: AISettings, status: LLMStatus) => Promise<void>;
 }
 
-const GOOGLE_MODEL_OPTIONS = [
-  { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (推薦：速度極快、回應品質高)' },
-  { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (適合複雜邏輯與深層理解)' },
-  { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash (次世代高效能模型)' },
-  { value: 'gemini-1.5-flash', label: 'gemini-1.5-flash (穩定通用模型)' },
-];
+const DEFAULT_GOOGLE_MODEL = GOOGLE_MODEL_CONFIGS.find(m => m.isDefault)?.value || 'models/gemini-flash-lite-latest';
 
 export const TabAISettings: React.FC<TabAISettingsProps> = ({
   aiSettings,
   onSaveAISettings,
 }) => {
   const [provider, setProvider] = useState<AIProvider>(aiSettings.provider || 'google');
-  const [model, setModel] = useState<string>(aiSettings.model || 'gemini-2.5-flash');
+  const [model, setModel] = useState<string>(aiSettings.model || DEFAULT_GOOGLE_MODEL);
   const [apiKey, setApiKey] = useState<string>(aiSettings.apiKey || '');
   const [showApiKey, setShowApiKey] = useState<boolean>(false);
   
@@ -30,7 +26,7 @@ export const TabAISettings: React.FC<TabAISettingsProps> = ({
   // Sync state when props change
   useEffect(() => {
     setProvider(aiSettings.provider || 'google');
-    setModel(aiSettings.model || 'gemini-2.5-flash');
+    setModel(aiSettings.model || DEFAULT_GOOGLE_MODEL);
     setApiKey(aiSettings.apiKey || '');
   }, [aiSettings]);
 
@@ -39,7 +35,7 @@ export const TabAISettings: React.FC<TabAISettingsProps> = ({
     setProvider(newProvider);
     setTestResult(null);
     if (newProvider === 'google') {
-      setModel('gemini-2.5-flash');
+      setModel(DEFAULT_GOOGLE_MODEL);
     } else {
       setModel('built-in');
     }
@@ -160,20 +156,32 @@ export const TabAISettings: React.FC<TabAISettingsProps> = ({
           </label>
           
           {provider === 'google' ? (
-            <select
-              className="form-select"
-              value={model}
-              onChange={(e) => {
-                setModel(e.target.value);
-                setTestResult(null);
-              }}
-            >
-              {GOOGLE_MODEL_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <>
+              <select
+                className="form-select"
+                value={model}
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  setTestResult(null);
+                }}
+              >
+                {GOOGLE_MODEL_CONFIGS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              {/* Active Model Description */}
+              {(() => {
+                const currentOpt = GOOGLE_MODEL_CONFIGS.find(m => m.value === model);
+                return currentOpt?.description ? (
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Wrench size={12} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                    <span>{currentOpt.description}</span>
+                  </div>
+                ) : null;
+              })()}
+            </>
           ) : (
             <input
               type="text"

@@ -83,6 +83,18 @@ export async function testLLMAvailability(): Promise<LLMStatus> {
 }
 
 /**
+ * Normalizes model path for Gemini REST endpoints.
+ * Handles both "models/gemini-flash-lite-latest" and "gemini-flash-lite-latest".
+ */
+function formatModelEndpoint(model: string): string {
+  const trimmed = (model || 'models/gemini-flash-lite-latest').trim();
+  if (trimmed.startsWith('models/')) {
+    return trimmed;
+  }
+  return `models/${trimmed}`;
+}
+
+/**
  * Test Google Gemini API Key and Model connection
  */
 export async function testGoogleGeminiAPI(apiKey: string, model: string): Promise<LLMStatus> {
@@ -94,8 +106,8 @@ export async function testGoogleGeminiAPI(apiKey: string, model: string): Promis
     };
   }
 
-  const targetModel = model || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey.trim()}`;
+  const targetModel = formatModelEndpoint(model);
+  const url = `https://generativelanguage.googleapis.com/v1beta/${targetModel}:generateContent?key=${apiKey.trim()}`;
 
   try {
     const response = await fetch(url, {
@@ -166,8 +178,8 @@ async function generateWithGoogleGemini(
   systemPrompt?: string,
   onChunk?: (chunk: string) => void
 ): Promise<string> {
-  const targetModel = model || 'gemini-2.5-flash';
-  const sseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:streamGenerateContent?key=${apiKey.trim()}&alt=sse`;
+  const targetModel = formatModelEndpoint(model);
+  const sseUrl = `https://generativelanguage.googleapis.com/v1beta/${targetModel}:streamGenerateContent?key=${apiKey.trim()}&alt=sse`;
 
   const requestBody: any = {
     contents: [
@@ -250,7 +262,7 @@ async function generateWithGoogleGemini(
     return fullResult;
   } catch (err: any) {
     // Fallback to non-streaming generateContent if stream fail
-    const standardUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey.trim()}`;
+    const standardUrl = `https://generativelanguage.googleapis.com/v1beta/${targetModel}:generateContent?key=${apiKey.trim()}`;
     const fallbackBody: any = {
       contents: [{ parts: [{ text: fullPrompt }] }]
     };

@@ -1,4 +1,31 @@
-import { SiteSelectorConfig } from '../types';
+import { SiteSelectorConfig, GoogleModelOption } from '../types';
+
+/**
+ * Google Gemini 模型選擇維護表 (後續可在此輕鬆增刪模型選項)
+ */
+export const GOOGLE_MODEL_CONFIGS: GoogleModelOption[] = [
+  {
+    value: 'models/gemini-flash-lite-latest',
+    label: 'models/gemini-flash-lite-latest (極速輕量：回應速度最快)',
+    description: '最新輕量 Flash-Lite 模型，適合高效提取與回應',
+    isDefault: true,
+  },
+  {
+    value: 'models/gemini-flash-latest',
+    label: 'models/gemini-flash-latest (標準推薦：平衡速度與高階推理)',
+    description: '最新 Flash 模型，綜合性能與品質最佳',
+  },
+  {
+    value: 'gemini-2.5-flash',
+    label: 'gemini-2.5-flash (2.5 世代 Flash 模型)',
+    description: '高效能快取與長文字產出',
+  },
+  {
+    value: 'gemini-2.5-pro',
+    label: 'gemini-2.5-pro (2.5 世代 Pro 旗艦模型)',
+    description: '深層邏輯思考與複雜對比',
+  },
+];
 
 export const SITE_SELECTOR_CONFIGS: SiteSelectorConfig[] = [
   {
