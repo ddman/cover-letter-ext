@@ -101,6 +101,19 @@ export interface SiteSelectorConfig {
   };
 }
 
-export type ActiveTab = 'recommend' | 'ai-settings' | 'resumes';
+export interface SavedCoverLetter {
+  id: string;
+  url: string;
+  normalizedUrl: string;
+  jobTitle?: string;
+  resumeId: string;
+  resumeName?: string;
+  result: AnalysisResult;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type ActiveTab = 'recommend' | 'history' | 'ai-settings' | 'resumes';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+

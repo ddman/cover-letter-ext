@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Bot, FileText, X, Moon, Sun, Monitor } from 'lucide-react';
+import { Sparkles, Bot, FileText, X, Moon, Sun, Monitor, History } from 'lucide-react';
 import { MascotLogo } from './MascotLogo';
 import { TabRecommendGo } from './TabRecommendGo';
 import { TabAISettings } from './TabAISettings';
 import { TabResumeManager } from './TabResumeManager';
+import { TabHistory } from './TabHistory';
 import { ResumePreviewModal } from './ResumePreviewModal';
-import { ActiveTab, ResumeItem, LLMStatus, ThemeMode, AISettings } from '../types';
+import { ActiveTab, ResumeItem, LLMStatus, ThemeMode, AISettings, SavedCoverLetter } from '../types';
 import { testAISettings } from '../utils/llm';
 import { getJobDescription } from '../utils/scraper';
 import {
@@ -18,6 +19,9 @@ import {
   getAISettings,
   saveAISettings,
   DEFAULT_AI_SETTINGS,
+  getStoredCoverLetters,
+  deleteStoredCoverLetter,
+  clearAllStoredCoverLetters,
 } from '../utils/storage';
 
 interface MainAppProps {
@@ -38,12 +42,18 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
   const [selectedResumeId, setSelectedResumeIdState] = useState<string>('');
   const [jobDescriptionText, setJobDescriptionText] = useState<string>('');
   const [jobSourceUrl, setJobSourceUrl] = useState<string>('');
+  const [savedLetters, setSavedLetters] = useState<SavedCoverLetter[]>([]);
   const [previewResume, setPreviewResume] = useState<ResumeItem | null>(null);
 
   // Initialize data on mount
   useEffect(() => {
     initApp();
   }, []);
+
+  const reloadSavedLetters = async () => {
+    const letters = await getStoredCoverLetters();
+    setSavedLetters(letters);
+  };
 
   const initApp = async () => {
     // 1. Load stored AI Settings
@@ -79,7 +89,11 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
       saveSelectedResumeId(storedResumes[0].id);
     }
 
-    // 4. Detect Job Description from current page
+    // 4. Load Saved Cover Letters History
+    const letters = await getStoredCoverLetters();
+    setSavedLetters(letters);
+
+    // 5. Detect Job Description from current page
     try {
       const jd = getJobDescription();
       setJobDescriptionText(jd);
@@ -89,6 +103,16 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     } catch (e) {
       console.warn('Job description detection error:', e);
     }
+  };
+
+  const handleDeleteSavedLetter = async (id: string) => {
+    await deleteStoredCoverLetter(id);
+    await reloadSavedLetters();
+  };
+
+  const handleClearAllSavedLetters = async () => {
+    await clearAllStoredCoverLetters();
+    await reloadSavedLetters();
   };
 
   const handleToggleTheme = async () => {
@@ -246,11 +270,11 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         </button>
 
         <button
-          className={`tab-btn ${activeTab === 'ai-settings' ? 'active' : ''}`}
-          onClick={() => setActiveTab('ai-settings')}
+          className={`tab-btn ${activeTab === 'history' ? 'active' : ''}`}
+          onClick={() => setActiveTab('history')}
         >
-          <Bot size={16} />
-          <span>AI 設定</span>
+          <History size={16} />
+          <span>歷史紀錄</span>
         </button>
 
         <button
@@ -259,6 +283,14 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
         >
           <FileText size={16} />
           <span>履歷維護</span>
+        </button>
+
+        <button
+          className={`tab-btn ${activeTab === 'ai-settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ai-settings')}
+        >
+          <Bot size={16} />
+          <span>AI 設定</span>
         </button>
       </nav>
 
@@ -274,6 +306,16 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
             onSelectResume={handleSelectResume}
             jobDescriptionText={jobDescriptionText}
             jobSourceUrl={jobSourceUrl}
+            onGoToHistory={() => setActiveTab('history')}
+            onCoverLetterSaved={reloadSavedLetters}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <TabHistory
+            savedLetters={savedLetters}
+            onDelete={handleDeleteSavedLetter}
+            onClearAll={handleClearAllSavedLetters}
           />
         )}
 
@@ -306,3 +348,4 @@ export const MainApp: React.FC<MainAppProps> = ({ onClose, isOverlay = false }) 
     </div>
   );
 };
+

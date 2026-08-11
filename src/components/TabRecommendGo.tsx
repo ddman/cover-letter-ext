@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Check, X, Loader2, Sparkles, Copy, AlertTriangle,
-  FileText, Settings, BarChart3, ChevronDown, ChevronUp
+  FileText, Settings, BarChart3, ChevronDown, ChevronUp,
+  Bookmark, History, CheckCheck
 } from 'lucide-react';
-import { ResumeItem, LLMStatus, AISettings, AnalysisResult, AnalysisStep, JobStructuredData } from '../types';
+import { ResumeItem, LLMStatus, AISettings, AnalysisResult, AnalysisStep, JobStructuredData, SavedCoverLetter } from '../types';
 import { analyzeJobDescription, generateMatchAndCoverLetter } from '../utils/llm';
+import { getCoverLetterByUrl, saveCoverLetterForUrl } from '../utils/storage';
 
 interface TabRecommendGoProps {
   llmStatus: LLMStatus;
@@ -15,6 +17,8 @@ interface TabRecommendGoProps {
   onSelectResume: (id: string) => void;
   jobDescriptionText: string;
   jobSourceUrl?: string;
+  onGoToHistory?: () => void;
+  onCoverLetterSaved?: () => void;
 }
 
 export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
@@ -25,6 +29,9 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
   selectedResumeId,
   onSelectResume,
   jobDescriptionText,
+  jobSourceUrl,
+  onGoToHistory,
+  onCoverLetterSaved,
 }) => {
   const [analysisStep, setAnalysisStep] = useState<AnalysisStep>('idle');
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -32,6 +39,30 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
   const [copied, setCopied] = useState(false);
   const [expandedDim, setExpandedDim] = useState<number | null>(null);
   const [streamingText, setStreamingText] = useState<string>('');
+  const [existingSavedLetter, setExistingSavedLetter] = useState<SavedCoverLetter | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+
+  useEffect(() => {
+    if (jobSourceUrl) {
+      checkSavedLetter();
+    }
+  }, [jobSourceUrl]);
+
+  const checkSavedLetter = async () => {
+    if (!jobSourceUrl) return;
+    try {
+      const saved = await getCoverLetterByUrl(jobSourceUrl);
+      setExistingSavedLetter(saved);
+    } catch (e) {
+      console.warn('Check saved letter error:', e);
+    }
+  };
+
+  const handleLoadSavedLetter = () => {
+    if (!existingSavedLetter) return;
+    setAnalysisResult(existingSavedLetter.result);
+    setAnalysisStep('done');
+  };
 
   const selectedResume = resumes.find(r => r.id === selectedResumeId) || null;
   const isLLMReady = llmStatus.ok;
@@ -81,12 +112,34 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
       setAnalysisResult(result);
       setAnalysisStep('done');
       setStreamingText('');
+
+      // Auto save recommendation letter by URL
+      if (jobSourceUrl) {
+        try {
+          const savedItem = await saveCoverLetterForUrl({
+            url: jobSourceUrl,
+            jobTitle: result.cover_letter.title || '職缺推薦信',
+            resumeId: selectedResume.id,
+            resumeName: selectedResume.name,
+            result: result,
+          });
+          setExistingSavedLetter(savedItem);
+          setJustSaved(true);
+          setTimeout(() => setJustSaved(false), 4000);
+          if (onCoverLetterSaved) {
+            onCoverLetterSaved();
+          }
+        } catch (e) {
+          console.error('Failed to auto save cover letter:', e);
+        }
+      }
     } catch (err: any) {
       setErrorMessage(err?.message || String(err));
       setAnalysisStep('error');
       setStreamingText('');
     }
   };
+
 
   const isProcessing = analysisStep === 'analyzing-jd' || analysisStep === 'matching';
 
@@ -108,8 +161,59 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       
+      {/* Existing Saved Cover Letter Notice Banner */}
+      {existingSavedLetter && analysisStep === 'idle' && (
+        <div style={{
+          background: 'rgba(99, 102, 241, 0.12)',
+          border: '1px solid rgba(99, 102, 241, 0.3)',
+          borderRadius: 'var(--radius-md)',
+          padding: '12px 14px',
+          fontSize: '12px',
+          color: 'var(--text-primary)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#818cf8' }}>
+              <Bookmark size={16} />
+              <span>偵測到此網址已於先前生成過推薦信 ({existingSavedLetter.result.match_evaluation.total_score}/{existingSavedLetter.result.match_evaluation.max_score} 分)</span>
+            </div>
+          </div>
+
+          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            避免重複生成：您可以直接一鍵載入先前儲存的推薦信，毋須重新消耗 AI 額度！
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginTop: '2px' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ padding: '6px 12px', fontSize: '12px', flex: 1 }}
+              onClick={handleLoadSavedLetter}
+            >
+              <Sparkles size={14} />
+              <span>載入已儲存推薦信</span>
+            </button>
+
+            {onGoToHistory && (
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ padding: '6px 12px', fontSize: '12px' }}
+                onClick={onGoToHistory}
+              >
+                <History size={14} />
+                <span>歷史紀錄</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Verification Checklist Card */}
       <div className="card-panel">
+
         <div className="card-title">
           <Sparkles size={16} style={{ color: 'var(--accent-primary)' }} />
           <span>狀態檢核清單</span>
@@ -488,6 +592,25 @@ export const TabRecommendGo: React.FC<TabRecommendGoProps> = ({
                 <span>{copied ? '已複製！' : '一鍵複製'}</span>
               </button>
             </div>
+
+            {/* Saved Notification Indicator */}
+            {(justSaved || existingSavedLetter) && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--success-bg)',
+                color: 'var(--success)',
+                fontSize: '11px',
+                fontWeight: 600
+              }}>
+                <CheckCheck size={14} />
+                <span>{justSaved ? '已自動依當前網址儲存至歷史紀錄！' : '已於歷史紀錄中同步儲存此推薦信'}</span>
+              </div>
+            )}
+
 
             {/* Cover Letter Content */}
             <div style={{
